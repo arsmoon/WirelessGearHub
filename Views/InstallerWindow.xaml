@@ -1,0 +1,72 @@
+<Window x:Class="WirelessGearHub.Views.InstallerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="安装 / 更新向导 - 无线外设中心"
+        Width="540" Height="450"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        FontFamily="{StaticResource Win11Font}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="42" CornerRadius="10" GlassFrameThickness="-1" ResizeBorderThickness="0" />
+  </WindowChrome.WindowChrome>
+
+  <Border Background="{DynamicResource ContentLayerBrush}" BorderBrush="{DynamicResource ContentLayerBorderBrush}" BorderThickness="1" CornerRadius="10">
+    <Grid Margin="22,16,22,20">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+
+      <Grid Grid.Row="0" Margin="0,0,0,14">
+        <StackPanel>
+          <TextBlock x:Name="HeaderTitleText" Text="无线外设中心 (Wireless Gear Hub)" FontSize="19" FontWeight="SemiBold" />
+          <Border x:Name="ModeBadgeBorder" HorizontalAlignment="Left" Margin="0,6,0,0"
+                  Background="{DynamicResource AccentSubtleBrush}" CornerRadius="4" Padding="8,3">
+            <TextBlock x:Name="ModeBadgeText" Text="v2.0.0 安装向导" FontSize="12" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+          </Border>
+        </StackPanel>
+        <Button Style="{StaticResource Win11CloseCaptionButton}" Content="&#xE8BB;" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-16,-22,0" Click="CloseBtn_Click" />
+      </Grid>
+
+      <StackPanel Grid.Row="1">
+        <Border Style="{StaticResource Win11SettingsCard}">
+          <StackPanel>
+            <TextBlock x:Name="ChangelogHeaderText" Text="v2.0.0 更新内容" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6" />
+            <TextBlock Text="• 修复后台音频枚举高 CPU / COM 句柄泄漏问题，待机 CPU 降至 &lt;0.5%&#x0a;• 单一托盘入口 + 软件内控任务栏独立设备条，告别 Windows 重复托盘开关&#x0a;• 全新标准 Windows 11 Fluent Design 2 界面与 Mica 云母视觉"
+                       FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="20" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="PathLabelText" Text="安装目录" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,8,0,6" />
+        <Grid Margin="0,0,0,12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="InstallDirBox" Style="{StaticResource Win11TextBox}" />
+          <Button Grid.Column="1" Content="浏览..." Style="{StaticResource Win11Button}" Margin="8,0,0,0" Click="BrowseDir_Click" />
+        </Grid>
+
+        <UniformGrid Columns="2" Margin="2,0,0,10">
+          <CheckBox x:Name="AutoStartChk" Style="{StaticResource Win11ToggleSwitch}" Content="开机静默自启动" IsChecked="True" Margin="0,4" />
+          <CheckBox x:Name="LaunchNowChk" Style="{StaticResource Win11ToggleSwitch}" Content="安装后立即启动" IsChecked="True" Margin="0,4" />
+          <CheckBox x:Name="DesktopShortcutChk" Style="{StaticResource Win11ToggleSwitch}" Content="创建桌面快捷方式" IsChecked="True" Margin="0,4" />
+          <CheckBox x:Name="StartMenuShortcutChk" Style="{StaticResource Win11ToggleSwitch}" Content="创建开始菜单项" IsChecked="True" Margin="0,4" />
+        </UniformGrid>
+
+        <TextBlock x:Name="StatusText" Text="准备就绪，将完整保留您的既有配置与今日使用统计。" FontSize="12.5"
+                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="2,4,0,0" />
+      </StackPanel>
+
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+        <Button x:Name="CancelBtn" Content="取消" Style="{StaticResource Win11Button}" Width="88" Margin="0,0,8,0" Click="CloseBtn_Click" />
+        <Button x:Name="InstallBtn" Content="一键安装" Style="{StaticResource Win11AccentButton}" MinWidth="136" Click="InstallBtn_Click" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</Window>

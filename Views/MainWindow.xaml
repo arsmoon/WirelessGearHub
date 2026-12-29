@@ -1,0 +1,966 @@
+<Window x:Class="WirelessGearHub.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:WirelessGearHub.Converters"
+        Title="无线外设中心 - Wireless Gear Hub"
+        Width="1060" Height="700"
+        MinWidth="880" MinHeight="580"
+        WindowStyle="None"
+        Background="Transparent"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        FontFamily="{StaticResource Win11Font}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="42"
+                  CornerRadius="10"
+                  GlassFrameThickness="-1"
+                  ResizeBorderThickness="6" />
+  </WindowChrome.WindowChrome>
+
+  <Window.Resources>
+    <conv:CategoryToGeometryConverter x:Key="CatGeo" />
+    <conv:HexToBrushConverter x:Key="HexBrush" />
+    <conv:BoolToVisibilityConverter x:Key="BoolVis" />
+    <conv:BoolToVisibilityConverter x:Key="InvBoolVis" Invert="True" />
+    <conv:PercentToWidthConverter x:Key="CardBarWidth" MaxWidth="340" />
+    <conv:PercentToWidthConverter x:Key="UsageBarWidth" MaxWidth="160" />
+
+    <!-- Standard Win11 Fluent Device Card Template -->
+    <DataTemplate x:Key="DeviceCardTemplate">
+      <Border x:Name="CardRoot"
+              Width="372"
+              Margin="0,0,12,12"
+              Padding="16,14"
+              CornerRadius="8"
+              Background="{DynamicResource CardBrush}"
+              BorderBrush="{DynamicResource CardBorderBrush}"
+              BorderThickness="1"
+              Opacity="{Binding CardOpacity}"
+              SnapsToDevicePixels="True">
+        <Border.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="启动对应驱动" Click="CardMenu_LaunchDriver_Click" />
+            <MenuItem Header="切换任务栏独立显示" Click="CardMenu_ToggleTaskbar_Click" />
+            <MenuItem Header="激活 / 停用此设备" Click="CardMenu_ToggleActivated_Click" />
+            <Separator />
+            <MenuItem Header="自定义驱动路径 / 网址..." Click="CardMenu_CustomDriver_Click" />
+            <MenuItem Header="重命名设备..." Click="CardMenu_RenameAlias_Click" />
+            <Separator />
+            <MenuItem Header="隐藏此设备槽位" Click="CardMenu_HideDevice_Click" />
+          </ContextMenu>
+        </Border.ContextMenu>
+
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <!-- Top Row: Brand & Connection Badges + More Menu -->
+          <Grid Grid.Row="0" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Border Background="{DynamicResource BadgeFillBrush}" CornerRadius="4" Padding="6,2">
+                <TextBlock Text="{Binding BrandLabel}" FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </Border>
+              <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="4" Padding="6,2" Margin="6,0,0,0"
+                      Visibility="{Binding IsConnected, Converter={StaticResource BoolVis}}">
+                <TextBlock Text="{Binding ConnectionBadgeText}" FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentBrush}" />
+              </Border>
+              <Border Background="{DynamicResource BadgeFillBrush}" CornerRadius="4" Padding="6,2" Margin="6,0,0,0"
+                      Visibility="{Binding IsConnected, Converter={StaticResource InvBoolVis}}">
+                <TextBlock Text="{Binding ConnectionBadgeText}" FontSize="10.5"
+                           Foreground="{DynamicResource TextTertiaryBrush}" />
+              </Border>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+              <!-- Taskbar pinned indicator -->
+              <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource Win11IconFont}" FontSize="12"
+                         Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"
+                         ToolTip="已在任务栏独立显示"
+                         Visibility="{Binding ShowInTaskbar, Converter={StaticResource BoolVis}}" />
+              <Button Style="{StaticResource Win11SubtleButton}" Padding="5,3" MinHeight="24"
+                      ToolTip="更多操作" Tag="{Binding}" Click="CardMoreButton_Click">
+                <TextBlock Text="&#xE712;" FontFamily="{StaticResource Win11IconFont}" FontSize="13"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- Middle Row: Icon Tile + Name + Battery Number -->
+          <Grid Grid.Row="1" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="44" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Button Style="{StaticResource Win11SubtleButton}" Padding="0" Width="42" Height="42"
+                    ToolTip="{Binding DriverTooltip}" Tag="{Binding}" Click="DeviceIconButton_Click">
+              <Border Width="42" Height="42" CornerRadius="8" Background="{DynamicResource IconTileFillBrush}"
+                      BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
+                <Path Data="{Binding Category, Converter={StaticResource CatGeo}}"
+                      Fill="{DynamicResource TextPrimaryBrush}" Stretch="Uniform"
+                      Width="21" Height="21" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+            </Button>
+
+            <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
+              <TextBlock Text="{Binding TitleText}" FontSize="14" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" ToolTip="{Binding TitleText}"
+                         Foreground="{DynamicResource TextPrimaryBrush}" />
+              <TextBlock Text="{Binding CategoryLabel}" FontSize="11.5"
+                         Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+            </StackPanel>
+
+            <TextBlock Grid.Column="2" Text="{Binding BatteryDisplayText}"
+                       FontFamily="{StaticResource Win11DisplayFont}"
+                       FontSize="20" FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="{Binding BatteryAccentColor, Converter={StaticResource HexBrush}}" />
+          </Grid>
+
+          <!-- Exact proportional Battery Progress Bar -->
+          <Border Grid.Row="2" Height="5" Margin="0,0,0,12" CornerRadius="2.5" ClipToBounds="True"
+                  Background="{DynamicResource ProgressTrackBrush}">
+            <Border CornerRadius="2.5"
+                    Background="{Binding BatteryAccentColor, Converter={StaticResource HexBrush}}"
+                    RenderTransformOrigin="0,0.5">
+              <Border.RenderTransform>
+                <ScaleTransform ScaleX="{Binding BatteryBarWidthRatio}" />
+              </Border.RenderTransform>
+            </Border>
+          </Border>
+
+          <!-- Bottom Row: Status + Driver Quick Launch -->
+          <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+              <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                       Fill="{Binding StatusDotColor, Converter={StaticResource HexBrush}}" />
+              <TextBlock Text="{Binding UsageDetailText}" FontSize="11.5"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         TextTrimming="CharacterEllipsis" ToolTip="{Binding UsageDetailText}" />
+            </StackPanel>
+            <Button Grid.Column="1" Style="{StaticResource Win11SubtleButton}" Padding="7,3" MinHeight="24"
+                    Tag="{Binding}" Click="DeviceIconButton_Click" ToolTip="{Binding DriverTooltip}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding DriverName}" FontSize="11.5" MaxWidth="148" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource Win11IconFont}" FontSize="10"
+                           Foreground="{DynamicResource AccentBrush}" Margin="4,0,0,0" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+        </Grid>
+      </Border>
+      <DataTemplate.Triggers>
+        <Trigger SourceName="CardRoot" Property="IsMouseOver" Value="True">
+          <Setter TargetName="CardRoot" Property="Background" Value="{DynamicResource CardHoverBrush}" />
+          <Setter TargetName="CardRoot" Property="BorderBrush" Value="{DynamicResource CardBorderHoverBrush}" />
+        </Trigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+
+  <!-- Root Layout over Native Windows 11 Mica -->
+  <Grid x:Name="RootShell" Background="Transparent">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="228" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- Left Windows 11 NavigationView Rail (Transparent to reveal real Mica) -->
+    <Grid Grid.Column="0" Margin="12,12,10,14">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+
+      <!-- Brand Title -->
+      <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="6,4,0,18" VerticalAlignment="Center">
+        <Border Width="32" Height="32" CornerRadius="7" Background="{DynamicResource AccentSubtleBrush}">
+          <TextBlock Text="&#xE701;" FontFamily="{StaticResource Win11IconFont}" FontSize="16"
+                     Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="无线外设中心" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="Wireless Gear Hub" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Navigation Items -->
+      <StackPanel Grid.Row="1">
+        <RadioButton x:Name="NavDashboard" Style="{StaticResource Win11NavRadioButton}"
+                     GroupName="MainNav" Tag="&#xE80F;" Content="设备总览" IsChecked="True" Checked="NavTab_Checked" />
+        <RadioButton x:Name="NavTaskbar" Style="{StaticResource Win11NavRadioButton}"
+                     GroupName="MainNav" Tag="&#xE7F4;" Content="任务栏与设备" Checked="NavTab_Checked" />
+        <RadioButton x:Name="NavUsage" Style="{StaticResource Win11NavRadioButton}"
+                     GroupName="MainNav" Tag="&#xE9D9;" Content="使用统计" Checked="NavTab_Checked" />
+        <RadioButton x:Name="NavSelfAdapt" Style="{StaticResource Win11NavRadioButton}"
+                     GroupName="MainNav" Tag="&#xE90F;" Content="硬件自适配" Checked="NavTab_Checked" />
+        <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="6,10" />
+        <RadioButton x:Name="NavSettings" Style="{StaticResource Win11NavRadioButton}"
+                     GroupName="MainNav" Tag="&#xE713;" Content="设置与驱动" Checked="NavTab_Checked" />
+      </StackPanel>
+
+      <!-- Footer Status Card -->
+      <Border Grid.Row="2" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="12,10">
+        <StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <Ellipse x:Name="SidebarAutoStartDot" Width="7" Height="7" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" Margin="0,0,7,0" />
+            <TextBlock x:Name="SidebarAutoStartText" Text="开机静默自启：已开启" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+          </StackPanel>
+          <Grid>
+            <TextBlock x:Name="AppVersionText" Text="v2.0.0" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Style="{StaticResource Win11SubtleButton}" Padding="6,3" MinHeight="24" ToolTip="最小化至托盘" Click="HideToTray_Click">
+                <TextBlock Text="&#xE921;" FontFamily="{StaticResource Win11IconFont}" FontSize="10" />
+              </Button>
+              <Button Style="{StaticResource Win11SubtleButton}" Padding="6,3" MinHeight="24" ToolTip="完全退出程序" Click="ExitApp_Click">
+                <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource Win11IconFont}" FontSize="11" Foreground="{DynamicResource DangerBrush}" />
+              </Button>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Right Content Surface (Win11 Settings Elevated Layer) -->
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="42" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+
+      <!-- Native Win11 Title Bar Row -->
+      <Grid Grid.Row="0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+          <TextBlock x:Name="PageTitleText" Text="设备总览" FontFamily="{StaticResource Win11DisplayFont}"
+                     FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock x:Name="LastSyncText" Text="正在同步..." FontSize="11.5"
+                     Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center" Margin="14,1,0,0" />
+        </StackPanel>
+
+        <!-- Action Buttons + Win11 Caption Controls -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+          <Button x:Name="RefreshBtn" Style="{StaticResource Win11SubtleButton}" WindowChrome.IsHitTestVisibleInChrome="True"
+                  Height="32" Padding="10,0" Margin="0,4,4,0" ToolTip="立即刷新电量" Click="RefreshBtn_Click">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE72C;" FontFamily="{StaticResource Win11IconFont}" FontSize="12" VerticalAlignment="Center" />
+              <TextBlock Text="刷新" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ReprobeBtn" Style="{StaticResource Win11SubtleButton}" WindowChrome.IsHitTestVisibleInChrome="True"
+                  Height="32" Padding="10,0" Margin="0,4,10,0" ToolTip="清空缓存并重新探测" Click="ReprobeBtn_Click">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE895;" FontFamily="{StaticResource Win11IconFont}" FontSize="12" VerticalAlignment="Center" />
+              <TextBlock Text="重探" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+
+          <Button Style="{StaticResource Win11CaptionButton}" Content="&#xE921;" ToolTip="最小化到托盘" Click="HideToTray_Click" />
+          <Button x:Name="MaxRestoreBtn" Style="{StaticResource Win11CaptionButton}" Content="&#xE922;" ToolTip="最大化 / 还原" Click="MaxRestore_Click" />
+          <Button Style="{StaticResource Win11CloseCaptionButton}" Content="&#xE8BB;" ToolTip="关闭到后台托盘" Click="HideToTray_Click" />
+        </StackPanel>
+      </Grid>
+
+      <!-- Rounded Content Layer -->
+      <Border Grid.Row="1"
+              Background="{DynamicResource ContentLayerBrush}"
+              BorderBrush="{DynamicResource ContentLayerBorderBrush}"
+              BorderThickness="1,1,0,0"
+              CornerRadius="10,0,0,0">
+        <Grid>
+          <!-- ==================== PAGE 1: DASHBOARD ==================== -->
+          <ScrollViewer x:Name="DashboardPage" VerticalScrollBarVisibility="Auto" Padding="24,20,20,24">
+            <StackPanel>
+              <!-- 3 Win11 KPI Summary Cards -->
+              <UniformGrid Columns="3" Margin="0,0,0,20">
+                <Border Style="{StaticResource Win11SettingsCard}" Margin="0,0,10,0">
+                  <StackPanel>
+                    <TextBlock Text="当前在线设备" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="KpiOnlineText" Text="0 台" FontFamily="{StaticResource Win11DisplayFont}"
+                               FontSize="26" FontWeight="SemiBold" Margin="0,4,0,2" />
+                    <TextBlock x:Name="KpiOnlineSubText" Text="等待扫描设备" FontSize="11.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Win11SettingsCard}" Margin="5,0,5,0">
+                  <StackPanel>
+                    <TextBlock Text="最低电量关注" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="KpiBatteryText" Text="--" FontFamily="{StaticResource Win11DisplayFont}"
+                               FontSize="26" FontWeight="SemiBold" Margin="0,4,0,2" />
+                    <TextBlock x:Name="KpiBatterySubText" Text="暂无电池数据" FontSize="11.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Win11SettingsCard}" Margin="10,0,0,0">
+                  <StackPanel>
+                    <TextBlock Text="任务栏独立显示" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="KpiTaskbarText" Text="0 台" FontFamily="{StaticResource Win11DisplayFont}"
+                               FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,2" />
+                    <TextBlock x:Name="KpiUsageText" Text="今日累计使用 0 分钟" FontSize="11.5"
+                               Foreground="{DynamicResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </Border>
+              </UniformGrid>
+
+              <!-- Online Devices Section Header -->
+              <Grid Margin="0,0,0,12">
+                <TextBlock Text="已连接外设" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <Button Style="{StaticResource Win11SubtleButton}" Content="管理任务栏显示 →" Padding="10,4" Margin="0,0,12,0"
+                          Foreground="{DynamicResource AccentBrush}" Click="GoToTaskbarPage_Click" />
+                  <CheckBox x:Name="DashboardShowOfflineCheck" Style="{StaticResource Win11ToggleSwitch}"
+                            Content="显示离线槽位" Click="ShowOfflineInMain_Click" />
+                </StackPanel>
+              </Grid>
+
+              <Border x:Name="EmptyDevicesState" Style="{StaticResource Win11SettingsCard}" Visibility="Collapsed" Padding="24,28">
+                <StackPanel HorizontalAlignment="Center">
+                  <TextBlock Text="&#xE701;" FontFamily="{StaticResource Win11IconFont}" FontSize="28"
+                             Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center" />
+                  <TextBlock Text="暂未检测到在线的无线外设" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                  <TextBlock Text="请唤醒设备或插入 2.4G 接收器，也可前往「硬件自适配」添加自定义设备。" FontSize="12"
+                             Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+              </Border>
+
+              <ItemsControl x:Name="OnlineDevicesGrid" ItemTemplate="{StaticResource DeviceCardTemplate}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+
+              <!-- Offline / Deactivated Section -->
+              <StackPanel x:Name="OfflineDevicesSection" Margin="0,12,0,0" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                  <TextBlock Text="离线 / 未激活槽位" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <Border Background="{DynamicResource BadgeFillBrush}" CornerRadius="10" Padding="8,1" Margin="8,0,0,0">
+                    <TextBlock x:Name="OfflineDevicesCountText" Text="0 台" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                  </Border>
+                </StackPanel>
+                <ItemsControl x:Name="OfflineDevicesGrid" ItemTemplate="{StaticResource DeviceCardTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </StackPanel>
+
+              <!-- Extra Bluetooth Section -->
+              <StackPanel x:Name="ExtraDevicesSection" Margin="0,12,0,0" Visibility="Collapsed">
+                <TextBlock Text="其他蓝牙设备" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" />
+                <ItemsControl x:Name="ExtraDevicesGrid" ItemTemplate="{StaticResource DeviceCardTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ==================== PAGE 2: TASKBAR & PER-DEVICE MANAGER (NEW FEATURE 1) ==================== -->
+          <ScrollViewer x:Name="TaskbarPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20,20,24">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+              <!-- Info Banner explaining Single Windows Tray Entry -->
+              <Border Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}"
+                      BorderThickness="1" CornerRadius="8" Padding="16,12" Margin="0,0,0,16">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="&#xE946;" FontFamily="{StaticResource Win11IconFont}" FontSize="18"
+                             Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Top" Margin="0,2,12,0" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="单一 Windows 托盘应用 · 全设备软件内自由编排" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="Windows 11 任务栏设置中仅需开启这 1 个「无线外设中心」应用即可；所有外设的独立任务栏显示、精简样式及单设备激活状态均在下方直接控制，不再向系统托盘堆叠重复图标。"
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" LineHeight="18" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <TextBlock Text="任务栏独立设备条设置" FontSize="14.5" FontWeight="SemiBold" Margin="2,0,0,10" />
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="启用任务栏独立设备显示条" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="在 Windows 11 系统托盘左侧为下方开启的每个外设呈现独立电量图标" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="TaskbarEnableToggle" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="TaskbarSettingsChanged_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="精简图标模式" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="开启后仅显示设备矢量图标 + 底部彩色电量微条，隐藏百分比数字以节省任务栏宽度" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="TaskbarCompactToggle" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="TaskbarSettingsChanged_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="任务栏仅显示当前在线设备" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="关闭后，已启用任务栏显示的离线设备也会以低亮度休眠态保留在任务栏" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="TaskbarHideOfflineToggle" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="TaskbarSettingsChanged_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="全屏游戏 / 视频时自动隐藏" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="检测到 DirectX 全屏游戏、演示模式或全屏播放器时自动退避，绝不遮挡画面" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="TaskbarFullscreenHideToggle" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="TaskbarSettingsChanged_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="距离系统托盘左侧间距" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="微调任务栏独立设备条相对托盘区域的横向位置（像素）" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Slider x:Name="TaskbarOffsetSlider" Width="150" Minimum="0" Maximum="160" TickFrequency="4" IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" ValueChanged="TaskbarOffsetSlider_ValueChanged" />
+                    <TextBlock x:Name="TaskbarOffsetText" Text="6 px" Width="46" TextAlignment="Right" FontSize="12.5"
+                               Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Per-Device Activation & Taskbar Control Table -->
+              <Grid Margin="2,18,0,10">
+                <StackPanel>
+                  <TextBlock Text="单独设备激活与任务栏显示管理" FontSize="14.5" FontWeight="SemiBold" />
+                  <TextBlock Text="每个设备可独立控制「是否激活」（停用后不计入总览、不发提醒）以及「是否在任务栏独立显示」"
+                             FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                </StackPanel>
+              </Grid>
+
+              <ItemsControl x:Name="ManagedDevicesList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource Win11SettingsCard}" Padding="14,11" Margin="0,0,0,6">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="40" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="34" Height="34" CornerRadius="7" Background="{DynamicResource IconTileFillBrush}" VerticalAlignment="Center">
+                          <Path Data="{Binding Category, Converter={StaticResource CatGeo}}"
+                                Fill="{DynamicResource TextPrimaryBrush}" Stretch="Uniform"
+                                Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                          <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding TitleText}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border Background="{DynamicResource BadgeFillBrush}" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding BrandLabel}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Border>
+                            <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="4" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center"
+                                    Visibility="{Binding IsConnected, Converter={StaticResource BoolVis}}">
+                              <TextBlock Text="{Binding BatteryDisplayText}" FontSize="10.5" FontWeight="SemiBold"
+                                         Foreground="{Binding BatteryAccentColor, Converter={StaticResource HexBrush}}" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Text="{Binding UsageDetailText}" FontSize="11.5" Foreground="{DynamicResource TextTertiaryBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,18,0">
+                          <TextBlock Text="激活" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                          <CheckBox Style="{StaticResource Win11CompactToggleSwitch}"
+                                    IsChecked="{Binding IsActivated, Mode=OneWay}"
+                                    Tag="{Binding}" Click="DeviceRow_ActivatedToggle_Click" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                          <TextBlock Text="任务栏显示" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                          <CheckBox Style="{StaticResource Win11CompactToggleSwitch}"
+                                    IsChecked="{Binding ShowInTaskbar, Mode=OneWay}"
+                                    IsEnabled="{Binding IsActivated}"
+                                    Tag="{Binding}" Click="DeviceRow_TaskbarToggle_Click" />
+                        </StackPanel>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ==================== PAGE 3: USAGE ==================== -->
+          <ScrollViewer x:Name="UsagePage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20,20,24">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+              <TextBlock Text="今日外设使用统计" FontSize="15" FontWeight="SemiBold" Margin="2,0,0,4" />
+              <TextBlock Text="手柄仅按真实手柄输入计入，蓝牙设备严格按在线连接状态统计，避免误算。"
+                         FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="2,0,0,16" />
+
+              <ItemsControl x:Name="UsageList">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource Win11SettingsCard}" Padding="16,12">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="40" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="170" />
+                          <ColumnDefinition Width="110" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="34" Height="34" CornerRadius="7" Background="{DynamicResource IconTileFillBrush}">
+                          <Path Data="{Binding Category, Converter={StaticResource CatGeo}}"
+                                Fill="{DynamicResource TextPrimaryBrush}" Stretch="Uniform" Width="18" Height="18"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,12,0" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding TitleText}" FontSize="13.5" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding UsageDetailText}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                          <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="{Binding BatteryDisplayText}" DockPanel.Dock="Right" FontSize="11.5" FontWeight="SemiBold"
+                                       Foreground="{Binding BatteryAccentColor, Converter={StaticResource HexBrush}}" />
+                            <TextBlock Text="{Binding ConnectionBadgeText}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                          </DockPanel>
+                          <Border Height="4" CornerRadius="2" ClipToBounds="True"
+                                  Background="{DynamicResource ProgressTrackBrush}">
+                            <Border CornerRadius="2"
+                                    Background="{Binding BatteryAccentColor, Converter={StaticResource HexBrush}}"
+                                    RenderTransformOrigin="0,0.5">
+                              <Border.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding BatteryBarWidthRatio}" />
+                              </Border.RenderTransform>
+                            </Border>
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Text="{Binding TodayUsageFormatted}" FontSize="13.5" FontWeight="SemiBold"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ==================== PAGE 4: SELF-ADAPT HARDWARE CENTER ==================== -->
+          <ScrollViewer x:Name="SelfAdaptPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20,20,24">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+              <TextBlock Text="自适配硬件中心（零代码适配小众/新款无线外设）" FontSize="15" FontWeight="SemiBold" Margin="2,0,0,12" />
+
+              <!-- Step 1: Select Device -->
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <StackPanel>
+                  <TextBlock Text="第 1 步 · 选择或插拔锁定目标 USB HID 设备" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,10" />
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="AdaptDeviceCombo" Style="{StaticResource Win11ComboBox}" DisplayMemberPath="DisplayTitle"
+                              SelectionChanged="AdaptDeviceCombo_SelectionChanged" />
+                    <Button x:Name="AdaptPlugLockBtn" Grid.Column="1" Content="插拔自动锁定" Style="{StaticResource Win11AccentButton}"
+                            Margin="8,0,0,0" Click="AdaptPlugLockBtn_Click" />
+                    <Button Grid.Column="2" Content="刷新列表" Style="{StaticResource Win11Button}"
+                            Margin="8,0,0,0" Click="AdaptRefreshDevicesBtn_Click" />
+                  </Grid>
+                  <TextBlock x:Name="AdaptStep1Status" Text="从下拉框选择目标接收器，或点击「插拔自动锁定」快速识别新接入的无线外设。"
+                             FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+              </Border>
+
+              <!-- Step 2: Built-in Template Probe -->
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <StackPanel>
+                  <Grid>
+                    <StackPanel>
+                      <TextBlock Text="第 2 步 · 一键试探内置协议模板" FontSize="13.5" FontWeight="SemiBold" />
+                      <TextBlock Text="自动尝试 CompX / Evision / DualSense / Switch / 飞智 / 标准 HID Feature 协议" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                    </StackPanel>
+                    <Button x:Name="AdaptProbeTemplatesBtn" Content="一键试探" Style="{StaticResource Win11AccentButton}"
+                            HorizontalAlignment="Right" Click="AdaptProbeTemplatesBtn_Click" />
+                  </Grid>
+                  <StackPanel x:Name="AdaptTemplateHitsPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                    <ItemsControl x:Name="AdaptTemplateHitsList">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Background="{DynamicResource CardElevatedBrush}" CornerRadius="6" Padding="12,8" Margin="0,0,0,6">
+                            <Grid>
+                              <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" FontSize="12.5" />
+                              <Button Content="采用并保存" Style="{StaticResource Win11AccentButton}" HorizontalAlignment="Right"
+                                      Tag="{Binding}" Click="AdaptSaveTemplateHitBtn_Click" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Step 3: Battery Byte Finder -->
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <StackPanel>
+                  <TextBlock Text="第 3 步 · 电量数值反推器（私有协议适用）" FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,8" />
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="120" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="AdaptTargetPctBox" Style="{StaticResource Win11TextBox}" ToolTip="官方驱动看到的当前电量 (1~100)" Text="80" />
+                    <TextBox x:Name="AdaptRequestHexBox" Grid.Column="1" Style="{StaticResource Win11TextBox}" Margin="8,0,0,0"
+                             ToolTip="可选：请求报文十六进制（留空则采样被动上报与 Feature）" />
+                    <Button Grid.Column="2" Content="第 1 次采样" Style="{StaticResource Win11Button}" Margin="8,0,0,0" Click="AdaptSampleStep1Btn_Click" />
+                    <Button x:Name="AdaptRefineStep2Btn" Grid.Column="3" Content="二次对比" Style="{StaticResource Win11AccentButton}"
+                            IsEnabled="False" Margin="8,0,0,0" Click="AdaptSampleStep2Btn_Click" />
+                  </Grid>
+                  <TextBlock x:Name="AdaptFinderStatus" Text="输入已知电量整数（1~100）后点击「第 1 次采样」。"
+                             FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                  <ListBox x:Name="AdaptCandidatesList" Visibility="Collapsed" MaxHeight="160" Margin="0,8,0,0"
+                           Background="{DynamicResource InputFillBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                           Foreground="{DynamicResource TextPrimaryBrush}" DisplayMemberPath="DisplayLabel" />
+                  <Grid x:Name="AdaptSaveCandidateGrid" Visibility="Collapsed" Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="130" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="AdaptSaveNameBox" Style="{StaticResource Win11TextBox}" />
+                    <ComboBox x:Name="AdaptSaveCategoryCombo" Grid.Column="1" Style="{StaticResource Win11ComboBox}" Margin="8,0,0,0">
+                      <ComboBoxItem Content="无线鼠标" Tag="Mouse" />
+                      <ComboBoxItem Content="无线键盘" Tag="Keyboard" />
+                      <ComboBoxItem Content="无线耳机" Tag="Headset" />
+                      <ComboBoxItem Content="无线手柄" Tag="Gamepad" IsSelected="True" />
+                    </ComboBox>
+                    <Button Grid.Column="2" Content="保存为永久规则" Style="{StaticResource Win11AccentButton}"
+                            Margin="8,0,0,0" Click="AdaptSaveCandidateBtn_Click" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- Saved Rules -->
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <StackPanel>
+                  <Grid Margin="0,0,0,10">
+                    <TextBlock Text="已保存的自定义协议规则" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                      <Button Content="导入 JSON" Style="{StaticResource Win11Button}" Margin="0,0,6,0" Click="AdaptImportFileBtn_Click" />
+                      <Button Content="粘贴分享规则" Style="{StaticResource Win11Button}" Margin="0,0,6,0" Click="AdaptImportClipboardBtn_Click" />
+                      <Button Content="打开文件" Style="{StaticResource Win11Button}" Click="OpenProtocolsJsonBtn_Click" />
+                    </StackPanel>
+                  </Grid>
+                  <ItemsControl x:Name="AdaptSavedRulesList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border Background="{DynamicResource CardElevatedBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto" />
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox Style="{StaticResource Win11CompactToggleSwitch}" IsChecked="{Binding Enabled}"
+                                      Tag="{Binding}" Click="AdaptToggleRuleChk_Click" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" />
+                              <TextBlock Text="{Binding SummaryLine}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                              <Button Content="复制" Style="{StaticResource Win11SubtleButton}" Tag="{Binding}" Click="AdaptCopyRuleBtn_Click" />
+                              <Button Content="导出" Style="{StaticResource Win11SubtleButton}" Tag="{Binding}" Click="AdaptExportRuleBtn_Click" />
+                              <Button Content="删除" Style="{StaticResource Win11SubtleButton}" Foreground="{DynamicResource DangerBrush}"
+                                      Tag="{Binding}" Click="AdaptDeleteRuleBtn_Click" />
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- ==================== PAGE 5: SETTINGS & DRIVERS ==================== -->
+          <ScrollViewer x:Name="SettingsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Padding="24,20,20,24">
+            <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+              <TextBlock Text="外观与行为" FontSize="14.5" FontWeight="SemiBold" Margin="2,0,0,10" />
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="应用主题模式" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="跟随 Windows 11 系统主题并自动适配 Mica 云母与系统强调色" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <ComboBox x:Name="ThemeModeCombo" Style="{StaticResource Win11ComboBox}" Width="160" HorizontalAlignment="Right"
+                            SelectionChanged="ThemeModeCombo_SelectionChanged">
+                    <ComboBoxItem Content="跟随系统" Tag="System" />
+                    <ComboBoxItem Content="深色模式 (Dark)" Tag="Dark" />
+                    <ComboBoxItem Content="浅色模式 (Light)" Tag="Light" />
+                  </ComboBox>
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="开机静默自启动" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="登录 Windows 后自动驻留托盘并显示任务栏独立设备条，不弹出主窗口" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="AutoStartCheckBox" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="AutoStartCheckBox_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="硬件电量轮询间隔" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="后台 HID / 蓝牙电量同步频率（事件驱动音频监控已实现零额外 CPU 开销）" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <ComboBox x:Name="RefreshIntervalCombo" Style="{StaticResource Win11ComboBox}" Width="140" HorizontalAlignment="Right"
+                            SelectionChanged="RefreshIntervalCombo_SelectionChanged">
+                    <ComboBoxItem Content="每 5 秒" Tag="5" />
+                    <ComboBoxItem Content="每 10 秒" Tag="10" />
+                    <ComboBoxItem Content="每 15 秒" Tag="15" />
+                    <ComboBoxItem Content="每 30 秒" Tag="30" />
+                    <ComboBoxItem Content="每 60 秒" Tag="60" />
+                  </ComboBox>
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="主界面显示离线设备槽位" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="在「设备总览」中折叠或展开当前未连接的设备槽位" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="ShowOfflineMainCheckBox" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="ShowOfflineMainSettingsCheckBox_Click" />
+                </Grid>
+              </Border>
+
+              <TextBlock Text="电量提醒与探测策略" FontSize="14.5" FontWeight="SemiBold" Margin="2,16,0,10" />
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="低电量通知与阈值" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="当激活的在线外设电量低于阈值且未充电时弹出 Windows 通知" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <ComboBox x:Name="LowBatThresholdCombo" Style="{StaticResource Win11ComboBox}" Width="105" Margin="0,0,12,0"
+                              SelectionChanged="LowBatThresholdCombo_SelectionChanged">
+                      <ComboBoxItem Content="≤ 10%" Tag="10" />
+                      <ComboBoxItem Content="≤ 15%" Tag="15" />
+                      <ComboBoxItem Content="≤ 20%" Tag="20" />
+                      <ComboBoxItem Content="≤ 25%" Tag="25" />
+                      <ComboBoxItem Content="≤ 30%" Tag="30" />
+                    </ComboBox>
+                    <CheckBox x:Name="LowBatNotifyCheckBox" Style="{StaticResource Win11ToggleSwitch}" Click="LowBatNotifyCheckBox_Click" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="充满电（100%）提醒" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="设备充电达到 100% 时弹出提示通知" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="FullChargeNotifyCheckBox" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="FullChargeNotifyCheckBox_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="自动发现第三方 USB 无线外设" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="自动试探 CompX / MCHOSE / 标准 HID 电量设备" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="AutoDiscoveryCheckBox" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="AutoDiscoveryCheckBox_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="电量跳变平滑滤波" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="过滤部分 2.4G 芯片瞬时掉电毛刺，连续两次确认后更新" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="BatterySmoothingCheckBox" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="BatterySmoothingCheckBox_Click" />
+                </Grid>
+              </Border>
+
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock Text="显示系统其他已连接蓝牙设备" FontSize="13.5" FontWeight="SemiBold" />
+                    <TextBlock Text="如 AirPods、蓝牙音箱等非核心槽位蓝牙外设（仅显示真实在线设备）" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                  <CheckBox x:Name="ShowExtraCheckBox" Style="{StaticResource Win11ToggleSwitch}" HorizontalAlignment="Right" Click="ShowExtraCheckBox_Click" />
+                </Grid>
+              </Border>
+
+              <!-- Drivers Configuration -->
+              <TextBlock Text="品牌驱动快捷启动配置" FontSize="14.5" FontWeight="SemiBold" Margin="2,16,0,10" />
+              <Border Style="{StaticResource Win11SettingsCard}">
+                <StackPanel>
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="125" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="ASUS ROG" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
+                    <TextBox x:Name="RogDriverBox" Grid.Column="1" Style="{StaticResource Win11TextBox}" />
+                    <Button Grid.Column="2" Content="浏览" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="rog_all" Click="BrowseDriverBtn_Click" />
+                    <Button Grid.Column="3" Content="测试" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="rog_mouse" Click="TestDriverBtn_Click" />
+                  </Grid>
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="125" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Razer 雷蛇" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
+                    <TextBox x:Name="RazerDriverBox" Grid.Column="1" Style="{StaticResource Win11TextBox}" />
+                    <Button Grid.Column="2" Content="浏览" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="razer_all" Click="BrowseDriverBtn_Click" />
+                    <Button Grid.Column="3" Content="测试" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="razer_mouse" Click="TestDriverBtn_Click" />
+                  </Grid>
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="125" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="ATK / VXE" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
+                    <TextBox x:Name="AtkDriverBox" Grid.Column="1" Style="{StaticResource Win11TextBox}" />
+                    <Button Grid.Column="2" Content="浏览" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="atk_all" Click="BrowseDriverBtn_Click" />
+                    <Button Grid.Column="3" Content="测试" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="atk_mouse" Click="TestDriverBtn_Click" />
+                  </Grid>
+                  <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="125" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Sony INZONE" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
+                    <TextBox x:Name="SonyDriverBox" Grid.Column="1" Style="{StaticResource Win11TextBox}" />
+                    <Button Grid.Column="2" Content="浏览" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="sony_h9ii" Click="BrowseDriverBtn_Click" />
+                    <Button Grid.Column="3" Content="测试" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="sony_h9ii" Click="TestDriverBtn_Click" />
+                  </Grid>
+                  <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="125" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="水月雨 GM01" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
+                    <TextBox x:Name="MoondropDriverBox" Grid.Column="1" Style="{StaticResource Win11TextBox}" />
+                    <Button Grid.Column="2" Content="浏览" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="moondrop_gm01pro" Click="BrowseDriverBtn_Click" />
+                    <Button Grid.Column="3" Content="测试" Style="{StaticResource Win11Button}" Margin="6,0,0,0" Tag="moondrop_gm01pro" Click="TestDriverBtn_Click" />
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="RestoreHiddenBtn" Content="恢复已隐藏的设备 (0)" Style="{StaticResource Win11Button}" Margin="0,0,8,0" Click="RestoreHiddenBtn_Click" />
+                    <Button Content="导出硬件诊断" Style="{StaticResource Win11Button}" Margin="0,0,8,0" Click="ExportDiagnosticsBtn_Click" />
+                    <Button Content="恢复自动检测" Style="{StaticResource Win11Button}" Margin="0,0,8,0" Click="ResetDriversBtn_Click" />
+                    <Button Content="保存驱动配置" Style="{StaticResource Win11AccentButton}" Click="SaveDriversBtn_Click" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- About -->
+              <Border Style="{StaticResource Win11SettingsCard}" Margin="0,12,0,0">
+                <Grid>
+                  <StackPanel>
+                    <TextBlock x:Name="AboutVersionText" Text="无线外设中心 v2.1.0 · Windows 11 Fluent Design 2" FontSize="13" FontWeight="SemiBold" />
+                    <TextBlock Text="事件驱动 WASAPI 监控 · 单一系统托盘入口 · 软件内控任务栏独立设备条" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Win11 Floating InfoBar Toast -->
+          <Border x:Name="ToastBanner" Visibility="Collapsed"
+                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                  Background="{DynamicResource PopupSurfaceBrush}"
+                  BorderBrush="{DynamicResource CardBorderHoverBrush}"
+                  BorderThickness="1.5" CornerRadius="8" Padding="14,9">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE946;" FontFamily="{StaticResource Win11IconFont}" FontSize="14"
+                         Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <TextBlock x:Name="ToastText" Text="" FontSize="12.5" VerticalAlignment="Center" />
+              <Button x:Name="ToastActionBtn" Content="前往官网" Style="{StaticResource Win11AccentButton}"
+                      Visibility="Collapsed" Margin="12,0,0,0" Padding="10,4" MinHeight="26" Click="ToastActionBtn_Click" />
+            </StackPanel>
+          </Border>
+
+          <!-- Win11 ContentDialog Overlay -->
+          <Grid x:Name="InlinePromptOverlay" Visibility="Collapsed" Background="{DynamicResource OverlayScrimBrush}">
+            <Border Width="440" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    Background="{DynamicResource PopupSurfaceBrush}"
+                    BorderBrush="{DynamicResource CardBorderHoverBrush}"
+                    BorderThickness="1.5" CornerRadius="10" Padding="22,20">
+              <StackPanel>
+                <TextBlock x:Name="PromptTitleText" Text="编辑" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock x:Name="PromptSubtitleText" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                           TextWrapping="Wrap" Margin="0,4,0,14" />
+                <Grid Margin="0,0,0,18">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox x:Name="PromptInputBox" Style="{StaticResource Win11TextBox}" />
+                  <Button x:Name="PromptBrowseBtn" Grid.Column="1" Content="浏览..." Style="{StaticResource Win11Button}"
+                          Margin="8,0,0,0" Visibility="Collapsed" Click="PromptBrowseBtn_Click" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button Content="取消" Style="{StaticResource Win11Button}" Width="84" Margin="0,0,8,0" Click="PromptCancelBtn_Click" />
+                  <Button Content="确定" Style="{StaticResource Win11AccentButton}" Width="84" Click="PromptConfirmBtn_Click" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
